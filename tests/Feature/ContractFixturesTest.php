@@ -7,6 +7,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use RoundlyConsulting\Crypto\Facades\Crypto;
+use RoundlyConsulting\Workflows\Exceptions\InvalidTriggerInputException;
 use RoundlyConsulting\Workflows\Facades\Workflows;
 use RoundlyConsulting\Workflows\Graph\Canonicalizer;
 use RoundlyConsulting\Workflows\Http\Resources\CatalogueEntryResource;
@@ -18,6 +19,7 @@ use RoundlyConsulting\Workflows\Support\FailureDetails;
 use RoundlyConsulting\Workflows\Support\Schedule\CronExpression;
 use RoundlyConsulting\Workflows\Support\Schema\GraphSchema;
 use RoundlyConsulting\Workflows\Support\Schema\SharedDefinitions;
+use RoundlyConsulting\Workflows\Support\TriggerInputs;
 
 /*
  * The contract fixtures the Rust twin (workflows-for-rust-laravel) copies byte-identical: the
@@ -282,4 +284,46 @@ it('matches the failure details contract fixture', function (): void {
     }
 
     workflowsContract('failure-details.json', workflowsContractJson($vectors));
+});
+
+it('matches the trigger inputs contract fixture', function (): void {
+    $trigger = ['trigger' => 'manual', 'inputs' => [
+        ['name' => 'title', 'type' => 'string', 'required' => true, 'rules' => ['max:5']],
+        ['name' => 'count', 'type' => 'integer', 'rules' => ['min:2', 'max:9']],
+        ['name' => 'amount', 'type' => 'decimal', 'rules' => ['max:10']],
+        ['name' => 'urgent', 'type' => 'boolean'],
+        ['name' => 'due_on', 'type' => 'date'],
+        ['name' => 'at', 'type' => 'datetime'],
+        ['name' => 'tags', 'type' => 'list', 'rules' => ['max:2']],
+        ['name' => 'priority', 'type' => 'enum', 'options' => ['low', 'high', 3]],
+        ['name' => 'level', 'type' => 'string', 'options' => ['a', 'b']],
+        ['name' => 'mail', 'type' => 'string', 'rules' => ['email', 'regex:/x/']],
+        ['name' => 'site', 'type' => 'string', 'rules' => ['url']],
+        ['name' => 'note', 'type' => 'text', 'rules' => ['min:3']],
+        ['name' => 'kind', 'type' => 'unknown'],
+        ['type' => 'string'],
+    ]];
+    $vectors = [];
+
+    foreach ([
+        [],
+        ['title' => 'Ok'],
+        ['title' => '   '],
+        ['title' => 'Too long'],
+        ['title' => 12],
+        ['title' => 'Ok', 'count' => '5', 'amount' => '9.5', 'urgent' => '1', 'due_on' => '2026-11-09', 'at' => '2026-11-09 10:00', 'tags' => ['a'], 'priority' => 'low', 'level' => 'a', 'mail' => 'a@b.c', 'site' => 'https://example.com/x', 'note' => 'abc', 'kind' => 'x', 'extra' => 'dropped'],
+        ['title' => 'Ok', 'count' => 1, 'amount' => 11, 'urgent' => 'yes', 'due_on' => 'soon', 'at' => '', 'tags' => ['a', 'b', 'c'], 'priority' => 'mid', 'level' => 'c', 'mail' => 'nope', 'site' => 'example', 'note' => 'ab'],
+        ['title' => 'Ok', 'count' => 1.5, 'amount' => 'abc', 'urgent' => 2, 'tags' => 'a', 'priority' => 3, 'level' => ['a'], 'note' => 5],
+        ['title' => 'Ok', 'count' => '07', 'amount' => ' 1e1', 'urgent' => false, 'priority' => '3', 'mail' => null, 'site' => 'ftp://host:21/p?q#f'],
+        ['title' => 'Ok', 'count' => true, 'amount' => '0x1A', 'urgent' => 0, 'due_on' => 20261109, 'note' => '  a  '],
+        ['title' => ['x'], 'count' => '+3', 'amount' => '1_000', 'tags' => [], 'site' => 'http://[::1]:8080/'],
+    ] as $input) {
+        try {
+            $vectors[] = ['input' => $input, 'validated' => TriggerInputs::validate($trigger, $input), 'errors' => null];
+        } catch (InvalidTriggerInputException $exception) {
+            $vectors[] = ['input' => $input, 'validated' => null, 'errors' => $exception->errors()];
+        }
+    }
+
+    workflowsContract('trigger-inputs.json', workflowsContractJson(['trigger' => $trigger, 'vectors' => $vectors]));
 });
