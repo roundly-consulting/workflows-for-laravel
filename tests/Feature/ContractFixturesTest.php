@@ -212,9 +212,18 @@ it('matches the checksum contract fixture', function (): void {
 
     $vectors = [];
 
+    $values['exponents'] = ['tiny' => 1.0e-7, 'small' => 1.0e-5, 'fixed' => 1.0e15, 'big' => 1.0e17, 'huge' => 1.0e20, 'negative_zero' => -0.0, 'digits' => 1.5e-5];
+
     foreach ($values as $name => $value) {
         $vectors[] = ['name' => $name, 'value' => $value, 'encoded' => Canonicalizer::encode($value), 'checksum' => Canonicalizer::checksum($value)];
     }
+
+    // Objects keyed 0..n-1: PHP decodes them to arrays. One keyed 0..n-1 in order is a list; any
+    // other is sorted as strings, and a sorted run of 0..n-1 encodes as a list too (eleven keys
+    // out of order sort "0", "1", "10", … and stay an object).
+    $json = '{"z":{"1":"b","0":"a"},"a":{"0":1,"2":3},"m":{"0":0,"1":1,"2":2,"3":3,"4":4,"5":5,"6":6,"7":7,"8":8,"9":9,"10":10},"o":{"1":1,"0":0,"2":2,"3":3,"4":4,"5":5,"6":6,"7":7,"8":8,"9":9,"10":10}}';
+    $decoded = json_decode($json, true, 512, JSON_THROW_ON_ERROR);
+    $vectors[] = ['name' => 'keyed_lists', 'value' => json_decode($json, false, 512, JSON_THROW_ON_ERROR), 'encoded' => Canonicalizer::encode($decoded), 'checksum' => Canonicalizer::checksum($decoded)];
 
     workflowsContract('checksums.json', workflowsContractJson($vectors));
 });
@@ -317,6 +326,9 @@ it('matches the trigger inputs contract fixture', function (): void {
         ['title' => 'Ok', 'count' => '07', 'amount' => ' 1e1', 'urgent' => false, 'priority' => '3', 'mail' => null, 'site' => 'ftp://host:21/p?q#f'],
         ['title' => 'Ok', 'count' => true, 'amount' => '0x1A', 'urgent' => 0, 'due_on' => 20261109, 'note' => '  a  '],
         ['title' => ['x'], 'count' => '+3', 'amount' => '1_000', 'tags' => [], 'site' => 'http://[::1]:8080/'],
+        ['title' => 'Ok', 'count' => 1.0e15, 'mail' => 'a..x@c.com', 'site' => 'javascript://x/%0aalert(1)'],
+        ['title' => 'Ok', 'mail' => '<script>x</script>@x', 'site' => 'foo://bar'],
+        ['title' => 'Ok', 'mail' => '"a x"@c.com', 'site' => 'http://exa_mple.com'],
     ] as $input) {
         try {
             $vectors[] = ['input' => $input, 'validated' => TriggerInputs::validate($trigger, $input), 'errors' => null];
