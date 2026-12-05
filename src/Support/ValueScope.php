@@ -23,6 +23,8 @@ final readonly class ValueScope
      * @param  array<string, mixed>  $trigger
      * @param  Closure(string): (array<string, mixed>|null)  $outputs
      * @param  array<string, FieldType>  $inputTypes
+     * @param  bool  $ownerMissing  the instance has an owner that is gone (deleted or trashed):
+     *                              party lookups then fail closed.
      */
     public function __construct(
         public ?Model $subject,
@@ -36,10 +38,11 @@ final readonly class ValueScope
         public string $timezone,
         public ?Model $starter = null,
         public array $inputTypes = [],
+        public bool $ownerMissing = false,
     ) {}
 
     public function at(CarbonImmutable $now): self
     {
-        return new self($this->subject, $this->subjectType, $this->owner, $this->ownerType, $this->input, $this->trigger, $this->outputs, $now, $this->timezone, $this->starter, $this->inputTypes);
+        return new self($this->subject, $this->subjectType, $this->owner, $this->ownerType, $this->input, $this->trigger, $this->outputs, $now, $this->timezone, $this->starter, $this->inputTypes, $this->ownerMissing);
     }
 }

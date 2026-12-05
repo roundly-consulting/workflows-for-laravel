@@ -135,6 +135,7 @@ final class Runtime
             timezone: self::timezone($version),
             starter: $starter ?? self::starter($instance),
             inputTypes: TriggerInputs::declared($version->trigger),
+            ownerMissing: $instance->owner_type !== null && $owner === null,
         );
     }
 

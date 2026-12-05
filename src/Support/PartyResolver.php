@@ -107,6 +107,11 @@ final readonly class PartyResolver
             throw StepFailedException::because(FailureCode::RolesUnavailable, Messages::get('failures.roles_unavailable', ['role' => $role]));
         }
 
+        // A gone owner (deleted or trashed team) has no members: fail closed.
+        if ($scope->ownerMissing) {
+            return [];
+        }
+
         return $resolver->members($scope->owner, $role);
     }
 
@@ -116,6 +121,10 @@ final readonly class PartyResolver
     private function members(ValueScope $scope, ?Model $user): array
     {
         if ($user === null) {
+            return [];
+        }
+
+        if ($scope->ownerMissing) {
             return [];
         }
 
