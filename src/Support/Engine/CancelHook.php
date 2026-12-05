@@ -36,7 +36,11 @@ final readonly class CancelHook
 
         try {
             $subject = $instance->subject_type === null ? null : Runtime::subject($instance);
-            $type->cancel(Runtime::context($instance, $run, $version, $graph, $node, $subject, Runtime::owner($instance)));
+            $context = Runtime::context($instance, $run, $version, $graph, $node, $subject, Runtime::owner($instance));
+
+            // A savepoint: on PostgreSQL a failed statement would otherwise abort the caller's
+            // transaction, and the cancel would fail after all.
+            $instance->getConnection()->transaction(static fn () => $type->cancel($context));
         } catch (Throwable) {
             // A failing clean-up never blocks the cancel.
         }

@@ -32,6 +32,7 @@ use RoundlyConsulting\Workflows\Support\Clock;
 use RoundlyConsulting\Workflows\Support\Conditions\Evaluator;
 use RoundlyConsulting\Workflows\Support\Definitions;
 use RoundlyConsulting\Workflows\Support\Engine\Advancer;
+use RoundlyConsulting\Workflows\Support\Engine\Committed;
 use RoundlyConsulting\Workflows\Support\Engine\Runtime;
 use RoundlyConsulting\Workflows\Support\Events;
 use RoundlyConsulting\Workflows\Support\Keys;
@@ -115,7 +116,9 @@ final readonly class StartInstanceAction
         $model = WorkflowModels::instance();
         $connection = (new $model)->getConnection();
 
-        $result = $connection->transaction(function () use ($definition, $version, $data, $instanceOwner, $input, $trigger, $attempt, &$after): ?StartResult {
+        // Committed: a failing host listener of InstanceStarted is reported; the instance it started
+        // comes back and the first step still runs.
+        $result = Committed::run($connection, function () use ($definition, $version, $data, $instanceOwner, $input, $trigger, $attempt, &$after): ?StartResult {
             $definitionModel = WorkflowModels::definition();
             $locked = $definitionModel::query()->lockForUpdate()->find(Keys::of($definition));
 

@@ -105,6 +105,11 @@ final readonly class ResumeStepAction
                 return null;
             }
 
+            // A claimed event handed to a queued retry waits for that attempt to wait again.
+            if ($instance->status->isActive() && $run->status === StepRunStatus::Queued && $wait instanceof WorkflowWait && $wait->status === WaitStatus::Claimed) {
+                return null;
+            }
+
             if (! $instance->status->isActive() || $run->status !== StepRunStatus::Waiting) {
                 if ($wait instanceof WorkflowWait && in_array($wait->status, [WaitStatus::Pending, WaitStatus::Claimed], true)) {
                     $wait->status = WaitStatus::Cancelled;
@@ -129,6 +134,24 @@ final readonly class ResumeStepAction
                     $wait->save();
 
                     return null;
+                }
+
+                // An event that claimed its wait before this deadline arrived in time: it wins over
+                // the timeout or timer, even when its resume job runs later.
+                if (in_array($wait->kind, [WaitKind::Timeout, WaitKind::Timer], true) && $wait->due_at !== null) {
+                    $event = $waitModel::query()
+                        ->where('step_run_id', Keys::of($run))
+                        ->where('kind', WaitKind::Event->value)
+                        ->where('status', WaitStatus::Claimed->value)
+                        ->where('claimed_at', '<=', Clock::format($wait->due_at))
+                        ->orderBy('claimed_at')
+                        ->orderBy((new $waitModel)->getKeyName())
+                        ->lockForUpdate()
+                        ->first();
+
+                    if ($event instanceof WorkflowWait) {
+                        $wait = $event;
+                    }
                 }
 
                 $wait->status = WaitStatus::Fired;

@@ -26,6 +26,7 @@ use RoundlyConsulting\Workflows\Steps\StepResult;
 use RoundlyConsulting\Workflows\Support\Clock;
 use RoundlyConsulting\Workflows\Support\Engine\Advancer;
 use RoundlyConsulting\Workflows\Support\Engine\CancelHook;
+use RoundlyConsulting\Workflows\Support\Engine\Committed;
 use RoundlyConsulting\Workflows\Support\Engine\EngineQueue;
 use RoundlyConsulting\Workflows\Support\Engine\LockedRun;
 use RoundlyConsulting\Workflows\Support\Engine\Output;
@@ -66,7 +67,8 @@ final readonly class RecordStepResultAction
         $model = WorkflowModels::instance();
         $connection = (new $model)->getConnection();
 
-        $connection->transaction(function () use ($instanceId, $runId, $token, $result, $transactional, $signal, &$after): void {
+        // Committed: a failing host listener of StepCompleted & co. never skips the advance.
+        Committed::run($connection, function () use ($instanceId, $runId, $token, $result, $transactional, $signal, &$after): void {
             $lock = $this->lock($instanceId, $runId);
             $instance = $lock->instance;
             $run = $lock->run;
@@ -132,7 +134,7 @@ final readonly class RecordStepResultAction
         $model = WorkflowModels::instance();
         $connection = (new $model)->getConnection();
 
-        $connection->transaction(function () use ($run, $failure, $now, &$after, &$failed): void {
+        Committed::run($connection, function () use ($run, $failure, $now, &$after, &$failed): void {
             $lock = $this->lock($run->instance_id, Keys::of($run));
             $instance = $lock->instance;
             $locked = $lock->run;
@@ -294,11 +296,15 @@ final readonly class RecordStepResultAction
     private function failure(WorkflowInstance $instance, StepRun $run, Graph $graph, Node $node, StepFailure $failure, array &$after): void
     {
         $this->failRun($run, $failure);
-        Advancer::retireWaitsAndEscalations($instance, Keys::of($run));
 
         $policy = RetryPolicies::resolve($node, $graph, $this->catalogue->find($node->type));
+        $retrying = $failure->retryable && $run->attempt < $policy->maxAttempts;
 
-        if ($failure->retryable && $run->attempt < $policy->maxAttempts) {
+        if (! $retrying) {
+            Advancer::retireWaitsAndEscalations($instance, Keys::of($run));
+        }
+
+        if ($retrying) {
             $due = Clock::now()->addSeconds(RetryPolicies::delay($policy, $run->attempt + 1));
 
             if ($failure->retryAfter !== null && $failure->retryAfter->greaterThan($due)) {
@@ -317,6 +323,14 @@ final readonly class RecordStepResultAction
             }
 
             $next->save();
+
+            // A one-shot event that claimed its wait while this attempt ran is handed to the
+            // retry, which delivers it once it waits again; everything else of the attempt retires.
+            WorkflowModels::wait()::query()
+                ->where('step_run_id', Keys::of($run))
+                ->where('status', WaitStatus::Claimed->value)
+                ->update(['step_run_id' => Keys::of($next), 'updated_at' => Clock::format(Clock::now())]);
+            Advancer::retireWaitsAndEscalations($instance, Keys::of($run));
 
             Waits::retry($instance, $next, $due);
 

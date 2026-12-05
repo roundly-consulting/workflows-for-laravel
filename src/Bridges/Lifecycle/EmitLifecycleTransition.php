@@ -8,12 +8,14 @@ use BackedEnum;
 use RoundlyConsulting\Lifecycle\Events\LifecycleTransitioned;
 use RoundlyConsulting\Workflows\Support\WorkflowsConfig;
 use RoundlyConsulting\Workflows\WorkflowsManager;
+use Throwable;
 
 /**
  * With `workflows.bridges.lifecycle.emit_transitions` on, every lifecycle state change (after
  * its transaction commits) emits `lifecycle.<lifecycle>.<transition>` about the subject — an
  * expiry or adoption, which has no transition name, uses its kind. The history id is the
- * idempotency key, so a redelivered event starts nothing twice.
+ * idempotency key, so a redelivered event starts nothing twice. The transition has committed,
+ * so a failing emit is reported, never thrown back at the host's `transition()`.
  *
  * @internal
  */
@@ -31,6 +33,15 @@ final readonly class EmitLifecycleTransition
 
         $key = 'lifecycle.'.self::segment($event->lifecycle).'.'.self::segment($event->transition ?? $event->kind->value);
 
+        try {
+            $this->emit($event, $key);
+        } catch (Throwable $exception) {
+            report($exception);
+        }
+    }
+
+    private function emit(LifecycleTransitioned $event, string $key): void
+    {
         $this->workflows->emit(
             $key,
             $event->subject,
