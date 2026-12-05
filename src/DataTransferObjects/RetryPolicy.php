@@ -11,6 +11,11 @@ namespace RoundlyConsulting\Workflows\DataTransferObjects;
 final readonly class RetryPolicy
 {
     /**
+     * The longest backoff a graph may ask for (30 days): longer ones are refused at publish.
+     */
+    public const int MAX_BACKOFF_SECONDS = 2_592_000;
+
+    /**
      * @param  list<int>  $backoff
      */
     public function __construct(
@@ -39,7 +44,7 @@ final readonly class RetryPolicy
         $seconds = [];
 
         foreach ($backoff as $value) {
-            if (! is_int($value) || $value < 0) {
+            if (! is_int($value) || $value < 0 || $value > self::MAX_BACKOFF_SECONDS) {
                 return null;
             }
 

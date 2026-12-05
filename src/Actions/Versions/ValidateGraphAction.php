@@ -6,6 +6,7 @@ namespace RoundlyConsulting\Workflows\Actions\Versions;
 
 use Illuminate\Database\Eloquent\Model;
 use RoundlyConsulting\Workflows\Calendars\CalendarRegistry;
+use RoundlyConsulting\Workflows\DataTransferObjects\RetryPolicy;
 use RoundlyConsulting\Workflows\DataTransferObjects\ReviewFlag;
 use RoundlyConsulting\Workflows\DataTransferObjects\ValidationError;
 use RoundlyConsulting\Workflows\DataTransferObjects\ValidationReport;
@@ -430,6 +431,6 @@ final readonly class ValidateGraphAction
 
         return is_int($attempts) && $attempts >= 1 && $attempts <= WorkflowsConfig::maxAttemptsCap()
             && is_array($backoff) && array_is_list($backoff)
-            && array_filter($backoff, static fn (mixed $seconds): bool => ! is_int($seconds) || $seconds < 0) === [];
+            && array_filter($backoff, static fn (mixed $seconds): bool => ! is_int($seconds) || $seconds < 0 || $seconds > RetryPolicy::MAX_BACKOFF_SECONDS) === [];
     }
 }

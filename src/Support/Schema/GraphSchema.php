@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace RoundlyConsulting\Workflows\Support\Schema;
 
+use RoundlyConsulting\Workflows\DataTransferObjects\RetryPolicy;
 use RoundlyConsulting\Workflows\DataTransferObjects\TemplatePayload;
 use RoundlyConsulting\Workflows\Graph\Graph;
 use RoundlyConsulting\Workflows\Support\WorkflowsConfig;
@@ -79,7 +80,7 @@ final class GraphSchema
                     'type' => 'object',
                     'properties' => [
                         'max_attempts' => ['type' => 'integer', 'minimum' => 1, 'maximum' => WorkflowsConfig::maxAttemptsCap()],
-                        'backoff' => ['type' => 'array', 'items' => ['type' => 'integer', 'minimum' => 0]],
+                        'backoff' => ['type' => 'array', 'items' => ['type' => 'integer', 'minimum' => 0, 'maximum' => RetryPolicy::MAX_BACKOFF_SECONDS]],
                     ],
                     'additionalProperties' => false,
                 ],
