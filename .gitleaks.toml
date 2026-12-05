@@ -1,0 +1,11 @@
+# The contract fixtures are test vectors for the Rust twin: SHA-256 idempotency digests of fixed
+# test keys. Nothing here is a credential. Everything else in the repo is still scanned with the
+# default rules.
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Generated workflows test vectors"
+paths = [
+  '''^tests/Fixtures/contract/[a-z0-9.-]+\.json$''',
+]
