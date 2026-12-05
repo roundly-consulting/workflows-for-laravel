@@ -6,6 +6,16 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project
 
 ## Unreleased
 
+### Fixed
+
+- `Workflows::signal($key, $subject)` resolves the subject's owner as `emit` does, so it reaches owned instances. Internal `@` keys now reach nothing through it.
+- An event that claimed its wait before a timeout or timer fired wins, even when its resume job runs later. An event claimed while an attempt ran is handed to that attempt's retry instead of being lost.
+- A step's `cancel()` clean-up runs in a savepoint, so a failing statement no longer aborts the cancel on PostgreSQL.
+- A failing host listener of an after-commit event (`InstanceStarted`, `StepCompleted`, …) is reported and no longer fails a start or a step record that already committed. The same goes for a failing lifecycle emit after a committed transition.
+- Graph `retry.backoff` values above 30 days (2 592 000 s) are refused at publish.
+- Party lookups fail closed when an instance's owner is gone (a deleted or trashed team): no members, no role holders.
+- A template import runs in one transaction: a failing fill leaves no definition behind.
+
 ## 1.4.0 - 2026-11-16
 
 ### Added
