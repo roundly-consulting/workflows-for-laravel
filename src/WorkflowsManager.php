@@ -179,7 +179,8 @@ class WorkflowsManager
     }
 
     /**
-     * Deliver an internal signal key to the waits listening for it (bridges use it).
+     * Deliver a signal key to the waits listening for it that the subject (and its owner) reach.
+     * Internal `@` keys reach nothing.
      *
      * @internal
      *

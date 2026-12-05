@@ -6,8 +6,8 @@ namespace RoundlyConsulting\Workflows\Bridges\Approvals;
 
 use Illuminate\Contracts\Events\ShouldHandleEventsAfterCommit;
 use RoundlyConsulting\Approvals\Events\ApprovalRequestResolved;
+use RoundlyConsulting\Workflows\Support\Engine\Signals;
 use RoundlyConsulting\Workflows\Support\Keys;
-use RoundlyConsulting\Workflows\WorkflowsManager;
 
 /**
  * A round resolved: signal the step waiting on it. After the commit only, so it never locks an
@@ -19,11 +19,11 @@ use RoundlyConsulting\Workflows\WorkflowsManager;
 final readonly class SignalResolvedApproval implements ShouldHandleEventsAfterCommit
 {
     public function __construct(
-        private WorkflowsManager $workflows,
+        private Signals $signals,
     ) {}
 
     public function handle(ApprovalRequestResolved $event): void
     {
-        $this->workflows->signal('@approvals.request.'.Keys::of($event->request));
+        $this->signals->send('@approvals.request.'.Keys::of($event->request), null, [], null, internal: true);
     }
 }
