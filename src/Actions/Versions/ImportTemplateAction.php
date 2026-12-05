@@ -18,6 +18,7 @@ use RoundlyConsulting\Workflows\Support\Drafts;
 use RoundlyConsulting\Workflows\Support\OwnerSpecific;
 use RoundlyConsulting\Workflows\Support\StepCatalogue;
 use RoundlyConsulting\Workflows\Support\SubjectRegistry;
+use RoundlyConsulting\Workflows\Support\WorkflowModels;
 
 /**
  * Imports a template as a new draft definition for an owner: every node id is remapped (and every
@@ -61,23 +62,30 @@ final readonly class ImportTemplateAction
         $graph = $cleared->graph;
         $flags = $cleared->flags;
 
-        $definition = $this->create->execute(new CreateDefinitionData(
-            key: $this->freeKey($key ?? $template->key, $owner),
-            name: $template->name,
-            subjectType: $template->subjectType,
-            owner: $owner,
-            description: $template->description,
-        ));
+        // One transaction: a failing fill leaves no definition behind under the key it took.
+        $connection = (new (WorkflowModels::definition()))->getConnection();
 
-        $version = Drafts::find($definition);
+        [$definition, $version] = $connection->transaction(function () use ($key, $template, $owner, $graph, $flags): array {
+            $definition = $this->create->execute(new CreateDefinitionData(
+                key: $this->freeKey($key ?? $template->key, $owner),
+                name: $template->name,
+                subjectType: $template->subjectType,
+                owner: $owner,
+                description: $template->description,
+            ));
 
-        if (! $version instanceof WorkflowVersion) {
-            throw InvalidTemplateException::because('draft');
-        }
+            $version = Drafts::find($definition);
 
-        Drafts::fill($version, $graph);
-        $version->setReviewFlags($flags);
-        $version->save();
+            if (! $version instanceof WorkflowVersion) {
+                throw InvalidTemplateException::because('draft');
+            }
+
+            Drafts::fill($version, $graph);
+            $version->setReviewFlags($flags);
+            $version->save();
+
+            return [$definition, $version];
+        });
 
         return new ImportResult($definition, $version, $flags, $map);
     }
