@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
@@ -41,6 +42,7 @@ use RoundlyConsulting\Workflows\Support\Engine\StepFailure;
 use RoundlyConsulting\Workflows\Support\WorkflowModels;
 use RoundlyConsulting\Workflows\Support\WorkflowsConfig;
 use RoundlyConsulting\Workflows\Tests\Fixtures\App\FixtureServiceProvider;
+use RoundlyConsulting\Workflows\Tests\Fixtures\App\Models\Document;
 use RoundlyConsulting\Workflows\Tests\Fixtures\App\Models\Task;
 use RoundlyConsulting\Workflows\Tests\Fixtures\App\Models\User;
 use RoundlyConsulting\Workflows\Tests\Fixtures\App\Steps\SpyStep;
@@ -374,6 +376,22 @@ it('writes only writable fields with a value of their type', function (): void {
     Workflows::start('flow', $document)->input(['title' => 'Renamed'])->dispatch();
 
     expect($document->refresh()->title)->toBe('Renamed');
+});
+
+// Chat review (Rust twin #3): a date keeps the calendar day of the version timezone.
+it('writes a date field as the calendar day in the version timezone', function (): void {
+    $this->travelTo(CarbonImmutable::parse('2026-11-04 23:30:00', 'UTC'));
+    Workflows::subjects()->register(
+        Workflows::subject('document', Document::class)->label('Document')->field('due_on', 'date', 'Due on', writable: true),
+    );
+    $document = document();
+    published('flow', manual([node('mark', 'set_field', ['field' => 'subject.due_on', 'value' => ['ref' => 'now']]), node('done', 'end')], [['start', 'mark'], ['mark', 'done']], [], [
+        'timezone' => 'Europe/Bratislava',
+    ]));
+
+    Workflows::start('flow', $document)->dispatch();
+
+    expect($document->refresh()->due_on?->format('Y-m-d'))->toBe('2026-11-05');
 });
 
 // C-101

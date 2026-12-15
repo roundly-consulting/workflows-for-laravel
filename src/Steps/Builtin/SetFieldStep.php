@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace RoundlyConsulting\Workflows\Steps\Builtin;
 
+use Carbon\CarbonImmutable;
+use DateTimeInterface;
 use RoundlyConsulting\Workflows\DataTransferObjects\FieldDefinition;
 use RoundlyConsulting\Workflows\DataTransferObjects\ValidationError;
 use RoundlyConsulting\Workflows\Enums\FailureCode;
@@ -138,13 +140,26 @@ final class SetFieldStep extends BuiltinStep
             FieldType::Decimal => Decimals::normalize($value) ?? false,
             FieldType::Integer => is_int($value) || (is_string($value) && preg_match('/^-?\d+$/', $value) === 1) ? (int) $value : false,
             FieldType::Boolean => is_bool($value) ? $value : false,
-            FieldType::Date, FieldType::Datetime => FieldReader::date($value, 'UTC') ?? false,
+            FieldType::Date => self::calendarDay($value) ?? false,
+            FieldType::Datetime => FieldReader::date($value, 'UTC') ?? false,
             FieldType::Enum => (is_string($value) || is_int($value)) && ($field->options === [] || in_array($value, $field->options, true)) ? $value : false,
             FieldType::Party, FieldType::List => false,
             default => is_scalar($value) ? (string) $value : false,
         };
 
         return $normalized;
+    }
+
+    /**
+     * A date keeps the calendar day it has in its own timezone (a resolved value is in the version
+     * timezone): converting it to UTC first would move it to the previous day east of UTC.
+     */
+    private static function calendarDay(mixed $value): ?CarbonImmutable
+    {
+        $day = $value instanceof DateTimeInterface ? $value->format('Y-m-d') : FieldReader::date($value, 'UTC')?->format('Y-m-d');
+        $date = $day === null ? false : CarbonImmutable::createFromFormat('!Y-m-d', $day, 'UTC');
+
+        return $date instanceof CarbonImmutable ? $date : null;
     }
 
     private function isLifecycleColumn(ValidationScope $scope, FieldDefinition $definition): bool

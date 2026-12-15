@@ -15,6 +15,7 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project
 - Graph `retry.backoff` values above 30 days (2 592 000 s) are refused at publish.
 - Party lookups fail closed when an instance's owner is gone (a deleted or trashed team): no members, no role holders.
 - A template import runs in one transaction: a failing fill leaves no definition behind.
+- `set_field` on a `date` field stores the calendar day in the version timezone; it no longer converts to UTC first, which moved the day back east of UTC.
 
 ## 1.4.0 - 2026-11-16
 
