@@ -39,7 +39,7 @@ final readonly class WebhookController
         }
 
         try {
-            $result = $this->workflows->triggers()->webhook($hook, GraphParser::stringKeyed($payload), $request->headers->all());
+            $result = $this->workflows->triggers()->webhook($hook, GraphParser::stringKeyed($payload), GraphParser::stringKeyed($request->headers->all()));
         } catch (WorkflowsException $exception) {
             $status = match ($exception->errorCode()) {
                 'definition_not_active', 'unknown_definition', 'subject_owner_mismatch' => 404,

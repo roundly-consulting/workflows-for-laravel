@@ -174,7 +174,8 @@ final readonly class RecordStepResultAction
         $graph = $version instanceof WorkflowVersion ? $version->parsedGraph() : null;
         $node = $graph?->node($run->node_id);
 
-        if (! $version instanceof WorkflowVersion || $graph === null || $node === null) {
+        // A missing version leaves no graph and so no node: one check covers both.
+        if (! $version instanceof WorkflowVersion || $node === null) {
             // The version exists but has no such node: keep the attempt's own failure
             // (unknown_step_type), never claim the version is gone.
             $failure = $version instanceof WorkflowVersion && $result instanceof StepFailure
