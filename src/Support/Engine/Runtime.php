@@ -41,6 +41,16 @@ final class Runtime
         return is_string($timezone) && WorkflowsConfig::isTimezone($timezone) ? $timezone : WorkflowsConfig::timezone();
     }
 
+    /**
+     * The graph's default calendar (`settings.calendar`), or null for `weekdays`.
+     */
+    public static function calendar(WorkflowVersion $version): ?string
+    {
+        $calendar = $version->settings['calendar'] ?? null;
+
+        return is_string($calendar) ? $calendar : null;
+    }
+
     public static function subject(WorkflowInstance $instance): ?Model
     {
         return self::load($instance->subject_type, $instance->subject_id);
@@ -136,6 +146,7 @@ final class Runtime
             starter: $starter ?? self::starter($instance),
             inputTypes: TriggerInputs::declared($version->trigger),
             ownerMissing: $instance->owner_type !== null && $owner === null,
+            calendar: self::calendar($version),
         );
     }
 

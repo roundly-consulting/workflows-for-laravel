@@ -244,6 +244,7 @@ final readonly class StartInstanceAction
             timezone: Runtime::timezone($version),
             starter: $data->by,
             inputTypes: TriggerInputs::declared($version->trigger),
+            calendar: Runtime::calendar($version),
         );
 
         return Evaluator::evaluate($condition, $scope);

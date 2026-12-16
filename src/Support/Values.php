@@ -14,7 +14,8 @@ use RoundlyConsulting\Workflows\Enums\FieldType;
 /**
  * Resolves graph values: a literal, `{"ref": "<path>"}` or `{"relative": <duration>}`. Paths:
  * `subject.<field>`, `owner.<field>`, `input.<name>`, `trigger.<key>`,
- * `steps.<node>.output.<key>`, `now`. Only registered fields are read.
+ * `steps.<node>.output.<key>`, `now`. Only registered fields are read. Business units of a
+ * `{relative}` duration without their own `calendar` count on the graph's default calendar.
  *
  * @internal
  */
@@ -40,7 +41,7 @@ final class Values
         if (self::isRelative($value)) {
             $duration = Durations::parse(is_array($value) ? $value['relative'] : null);
 
-            return $duration === null ? null : Durations::add($duration, $scope->now, $scope->timezone, null, $scope->owner)->setTimezone($scope->timezone);
+            return $duration === null ? null : Durations::add($duration, $scope->now, $scope->timezone, $scope->calendar, $scope->owner)->setTimezone($scope->timezone);
         }
 
         return $value;

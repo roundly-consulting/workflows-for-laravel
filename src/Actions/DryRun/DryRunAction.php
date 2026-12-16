@@ -36,6 +36,7 @@ use RoundlyConsulting\Workflows\Support\Definitions;
 use RoundlyConsulting\Workflows\Support\Durations;
 use RoundlyConsulting\Workflows\Support\Engine\Advancer;
 use RoundlyConsulting\Workflows\Support\Engine\OutputBag;
+use RoundlyConsulting\Workflows\Support\Engine\Waits;
 use RoundlyConsulting\Workflows\Support\Keys;
 use RoundlyConsulting\Workflows\Support\Owners;
 use RoundlyConsulting\Workflows\Support\StepCatalogue;
@@ -127,6 +128,7 @@ final readonly class DryRunAction
             timezone: $this->timezone($graph),
             starter: $data->requester,
             inputTypes: TriggerInputs::declared($trigger->config),
+            calendar: Waits::forGraph($graph),
         );
 
         if (is_array($trigger->config['condition'] ?? null) && ! Evaluator::evaluate($trigger->config['condition'], $scope)) {

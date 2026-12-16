@@ -181,7 +181,7 @@ final readonly class EvaluateSchedulesAction
                 continue;
             }
 
-            $scope = new ValueScope($subject, $type, $owner, $ownerType, [], [], static fn (string $node): ?array => null, $now, $timezone);
+            $scope = new ValueScope($subject, $type, $owner, $ownerType, [], [], static fn (string $node): ?array => null, $now, $timezone, calendar: Runtime::calendar($version));
 
             if ($where !== null && ! Evaluator::evaluate($where, $scope)) {
                 continue;

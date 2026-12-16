@@ -25,6 +25,8 @@ final readonly class ValueScope
      * @param  array<string, FieldType>  $inputTypes
      * @param  bool  $ownerMissing  the instance has an owner that is gone (deleted or trashed):
      *                              party lookups then fail closed.
+     * @param  string|null  $calendar  the graph's default calendar (`settings.calendar`): business
+     *                                 units of a `{relative}` value without their own count on it.
      */
     public function __construct(
         public ?Model $subject,
@@ -39,10 +41,11 @@ final readonly class ValueScope
         public ?Model $starter = null,
         public array $inputTypes = [],
         public bool $ownerMissing = false,
+        public ?string $calendar = null,
     ) {}
 
     public function at(CarbonImmutable $now): self
     {
-        return new self($this->subject, $this->subjectType, $this->owner, $this->ownerType, $this->input, $this->trigger, $this->outputs, $now, $this->timezone, $this->starter, $this->inputTypes, $this->ownerMissing);
+        return new self($this->subject, $this->subjectType, $this->owner, $this->ownerType, $this->input, $this->trigger, $this->outputs, $now, $this->timezone, $this->starter, $this->inputTypes, $this->ownerMissing, $this->calendar);
     }
 }
