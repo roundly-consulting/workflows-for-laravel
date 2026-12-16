@@ -9,6 +9,7 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project
 ### Changed
 
 - **Behaviour change:** a `{"relative": …}` value whose business units (`business_days`, `business_hours`, `business_minutes`) name no `calendar` of their own now counts on the graph's default calendar (`settings.calendar`), as delays and escalations already do — before, it always counted on `weekdays`. This applies to step inputs, trigger conditions, wait conditions, `for_each` schedule filters and dry runs, and matches the Rust twin. A graph without `settings.calendar` is unaffected; a graph with one resolves such values on that calendar from this release on. Wait `where` filters over a signal's payload still use `weekdays` (they read no graph).
+- Maintenance: two type fixes for Larastan 3.16 / PHPStan 2.4 (no behaviour change).
 
 ### Fixed
 
